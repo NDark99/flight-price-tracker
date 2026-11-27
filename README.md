@@ -51,25 +51,25 @@ Region: `eu-north-1` (Sztokholm), region domowy konta AWS.
 Logowanie (nowe konta AWS z Builder ID):
 
 ```powershell
-aws login --profile ps-price
+aws login --profile flight-price
 # Terraform (provider 5.x) nie czyta jeszcze sesji z `aws login`, wiec przekazujemy mu tymczasowe klucze:
-aws configure export-credentials --profile ps-price --format powershell | Invoke-Expression
+aws configure export-credentials --profile flight-price --format powershell | Invoke-Expression
 ```
 
 Jednorazowo: bucket S3 na stan Terraforma.
 
 ```powershell
 $bucket = "flight-price-tracker-tfstate-862214019234"
-aws s3api create-bucket --bucket $bucket --region eu-north-1 --create-bucket-configuration LocationConstraint=eu-north-1 --profile ps-price
-aws s3api put-bucket-versioning --bucket $bucket --versioning-configuration Status=Enabled --profile ps-price
-aws s3api put-public-access-block --bucket $bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true --profile ps-price
+aws s3api create-bucket --bucket $bucket --region eu-north-1 --create-bucket-configuration LocationConstraint=eu-north-1 --profile flight-price
+aws s3api put-bucket-versioning --bucket $bucket --versioning-configuration Status=Enabled --profile flight-price
+aws s3api put-public-access-block --bucket $bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true --profile flight-price
 ```
 
 Jednorazowo: klucz SerpApi w SSM Parameter Store (zaszyfrowany, nie trafia do repo ani do stanu Terraforma).
 
 ```powershell
 $key = Read-Host "Klucz SerpApi" -AsSecureString
-aws ssm put-parameter --name /flight-price-tracker/serpapi-key --type SecureString --profile ps-price `
+aws ssm put-parameter --name /flight-price-tracker/serpapi-key --type SecureString --profile flight-price `
   --value ([System.Net.NetworkCredential]::new("", $key).Password)
 ```
 
@@ -92,8 +92,8 @@ terraform plan                            # Lambda, rola IAM, logi, harmonogram 
 terraform apply
 
 # reczne wywolanie (zuzywa do 11 wyszukiwan) i podglad logow
-aws lambda invoke --function-name price-checker:live --profile ps-price out.json; type out.json
-aws logs tail /aws/lambda/price-checker --since 15m --profile ps-price
+aws lambda invoke --function-name price-checker:live --profile flight-price out.json; type out.json
+aws logs tail /aws/lambda/price-checker --since 15m --profile flight-price
 ```
 
 ## Etapy
