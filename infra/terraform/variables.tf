@@ -1,7 +1,7 @@
 variable "aws_region" {
-  description = "Region AWS (Frankfurt)."
+  description = "Region AWS (Sztokholm, region domowy konta)."
   type        = string
-  default     = "eu-central-1"
+  default     = "eu-north-1"
 }
 
 variable "environment" {

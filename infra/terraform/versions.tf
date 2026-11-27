@@ -12,7 +12,7 @@ terraform {
   # backend "s3" {
   #   bucket       = "ps-price-monitor-tfstate-<twoj-unikalny-sufiks>"
   #   key          = "dev/terraform.tfstate"
-  #   region       = "eu-central-1"
+  #   region       = "eu-north-1"
   #   use_lockfile = true
   # }
 }
