@@ -44,9 +44,30 @@ Szybkie sprawdzenie cen: w IntelliJ uruchom `price-checker/src/main/java/pl/pspr
 
 ## Infrastruktura
 
-```bash
-cd infra/terraform
-cp example.tfvars terraform.tfvars   # wpisz swoj adres e-mail
+Region: `eu-north-1` (Sztokholm), region domowy konta AWS.
+
+Logowanie (nowe konta AWS z Builder ID):
+
+```powershell
+aws login --profile ps-price
+# Terraform (provider 5.x) nie czyta jeszcze sesji z `aws login`, wiec przekazujemy mu tymczasowe klucze:
+aws configure export-credentials --profile ps-price --format powershell | Invoke-Expression
+```
+
+Jednorazowo: bucket S3 na stan Terraforma.
+
+```powershell
+$bucket = "ps-price-monitor-tfstate-862214019234"
+aws s3api create-bucket --bucket $bucket --region eu-north-1 --create-bucket-configuration LocationConstraint=eu-north-1 --profile ps-price
+aws s3api put-bucket-versioning --bucket $bucket --versioning-configuration Status=Enabled --profile ps-price
+aws s3api put-public-access-block --bucket $bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true --profile ps-price
+```
+
+Praca z Terraformem:
+
+```powershell
+cd infra\terraform
+copy example.tfvars terraform.tfvars   # wpisz swoj adres e-mail
 terraform init
 terraform plan
 terraform apply

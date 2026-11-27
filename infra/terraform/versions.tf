@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.9"
+  required_version = ">= 1.10"
 
   required_providers {
     aws = {
@@ -8,11 +8,13 @@ terraform {
     }
   }
 
-  # Etap 2: po utworzeniu bucketu S3 na stan odkomentuj i uruchom `terraform init -migrate-state`.
-  # backend "s3" {
-  #   bucket       = "ps-price-monitor-tfstate-<twoj-unikalny-sufiks>"
-  #   key          = "dev/terraform.tfstate"
-  #   region       = "eu-north-1"
-  #   use_lockfile = true
-  # }
+  # Stan Terraforma trzymamy w S3, zeby nie zginal z dysku i zeby GitHub Actions mogl z niego korzystac.
+  # Bucket tworzymy raz recznie przez AWS CLI (patrz README, sekcja Infrastruktura).
+  backend "s3" {
+    bucket       = "ps-price-monitor-tfstate-862214019234"
+    key          = "dev/terraform.tfstate"
+    region       = "eu-north-1"
+    use_lockfile = true
+    encrypt      = true
+  }
 }
