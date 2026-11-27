@@ -73,6 +73,19 @@ terraform plan
 terraform apply
 ```
 
+### Wdrozenie Price Checkera (etap 3)
+
+```powershell
+mvn -pl price-checker -am package          # w katalogu glownym repo; buduje price-checker/target/*.jar
+cd infra\terraform
+terraform plan                             # Lambda, rola IAM, logi, harmonogram 9:00
+terraform apply
+
+# reczne wywolanie i podglad logow
+aws lambda invoke --function-name ps-price-checker:live --profile ps-price out.json; type out.json
+aws logs tail /aws/lambda/ps-price-checker --since 15m --profile ps-price
+```
+
 ## Etapy
 
 1. [x] Sprawdzenie zrodla cen

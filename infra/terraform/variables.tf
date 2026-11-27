@@ -20,3 +20,19 @@ variable "monthly_budget_usd" {
   type        = string
   default     = "10"
 }
+
+variable "game_ids" {
+  description = "ID produktow z PS Store do sprawdzania (etap 3; od etapu 6 lista przyjdzie z serwisu Watchlist)."
+  type        = list(string)
+  default = [
+    "UP5155-PPSA38720_00-WELLDWELLER00000",
+    "EP0002-PPSA07950_00-CODMW2CROSSGEN01",
+    "EP0001-PPSA01575_00-AVATAR2DLC300000",
+  ]
+}
+
+variable "store_region" {
+  description = "Region sklepu PS Store w adresie URL."
+  type        = string
+  default     = "pl-pl"
+}
