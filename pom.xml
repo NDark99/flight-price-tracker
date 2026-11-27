@@ -4,17 +4,17 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>pl.psprice</groupId>
-    <artifactId>ps-price-monitor</artifactId>
+    <groupId>pl.farewatch</groupId>
+    <artifactId>fare-watch</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>PS Price Monitor</name>
+    <name>Fare Watch</name>
 
     <modules>
         <module>events</module>
-        <module>price-checker</module>
+        <module>fare-checker</module>
         <module>notifier</module>
-        <module>watchlist</module>
+        <module>trips</module>
     </modules>
 
     <properties>
@@ -57,7 +57,7 @@
                 <version>${aws.lambda.events.version}</version>
             </dependency>
             <dependency>
-                <groupId>pl.psprice</groupId>
+                <groupId>pl.farewatch</groupId>
                 <artifactId>events</artifactId>
                 <version>${project.version}</version>
             </dependency>

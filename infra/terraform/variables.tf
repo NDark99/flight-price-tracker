@@ -21,18 +21,26 @@ variable "monthly_budget_usd" {
   default     = "10"
 }
 
-variable "game_ids" {
-  description = "ID produktow z PS Store do sprawdzania (etap 3; od etapu 6 lista przyjdzie z serwisu Watchlist)."
-  type        = list(string)
-  default = [
-    "UP5155-PPSA38720_00-WELLDWELLER00000",
-    "EP0002-PPSA07950_00-CODMW2CROSSGEN01",
-    "EP0001-PPSA01575_00-AVATAR2DLC300000",
-  ]
+variable "trip" {
+  description = "Sledzona trasa (etap 3; od etapu 6 trasy przyjda z serwisu Trips)."
+  type = object({
+    origin         = string
+    destination    = string
+    departure_from = string
+    departure_to   = string
+    adults         = number
+  })
+  default = {
+    origin         = "WAW"
+    destination    = "ALC"
+    departure_from = "2027-06-20"
+    departure_to   = "2027-06-30"
+    adults         = 1
+  }
 }
 
-variable "store_region" {
-  description = "Region sklepu PS Store w adresie URL."
+variable "serpapi_key_parameter" {
+  description = "Nazwa parametru SSM (SecureString) z kluczem SerpApi."
   type        = string
-  default     = "pl-pl"
+  default     = "/fare-watch/serpapi-key"
 }
