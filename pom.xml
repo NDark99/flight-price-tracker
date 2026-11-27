@@ -4,15 +4,15 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>pl.farewatch</groupId>
-    <artifactId>fare-watch</artifactId>
+    <groupId>pl.flighttracker</groupId>
+    <artifactId>flight-price-tracker</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>Fare Watch</name>
+    <name>Flight Price Tracker</name>
 
     <modules>
         <module>events</module>
-        <module>fare-checker</module>
+        <module>price-checker</module>
         <module>notifier</module>
         <module>trips</module>
     </modules>
@@ -57,7 +57,7 @@
                 <version>${aws.lambda.events.version}</version>
             </dependency>
             <dependency>
-                <groupId>pl.farewatch</groupId>
+                <groupId>pl.flighttracker</groupId>
                 <artifactId>events</artifactId>
                 <version>${project.version}</version>
             </dependency>

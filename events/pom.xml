@@ -4,8 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>pl.farewatch</groupId>
-        <artifactId>fare-watch</artifactId>
+        <groupId>pl.flighttracker</groupId>
+        <artifactId>flight-price-tracker</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
     <artifactId>events</artifactId>

@@ -42,5 +42,5 @@ variable "trip" {
 variable "serpapi_key_parameter" {
   description = "Nazwa parametru SSM (SecureString) z kluczem SerpApi."
   type        = string
-  default     = "/fare-watch/serpapi-key"
+  default     = "/flight-price-tracker/serpapi-key"
 }

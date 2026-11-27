@@ -3,7 +3,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project     = "ps-price-monitor"
+      Project     = "flight-price-tracker"
       Environment = var.environment
       ManagedBy   = "terraform"
     }

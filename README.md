@@ -1,4 +1,4 @@
-# Fare Watch
+# Flight Price Tracker
 
 Sledzenie cen lotow zbudowane jako mikroserwisy na AWS. Dodajesz trase i okno dat (np. Warszawa Chopin -> Alicante,
 wylot 20-30 czerwca 2027), system co 2 dni sprawdza najtansze loty na kazda date i wysyla maila, gdy cena spadnie.
@@ -11,7 +11,7 @@ infrastrukture jako kod i CI/CD, przy kosztach bliskich zera.
 | Serwis | Odpowiada za | Dane | Komunikacja |
 | --- | --- | --- | --- |
 | `trips` | Sledzone trasy i okna dat | DynamoDB | REST przez API Gateway, publikuje `TripAdded`, `TripRemoved` |
-| `fare-checker` | Najnizsze ceny na kazda date i ich historia | DynamoDB | EventBridge Scheduler, publikuje `FareDropped` |
+| `price-checker` | Najnizsze ceny na kazda date i ich historia | DynamoDB | EventBridge Scheduler, publikuje `PriceDropped` |
 | `notifier` | Mail o spadku ceny | DynamoDB | SQS z DLQ, wysylka przez SES |
 | `events` | Wspolne kontrakty zdarzen (tylko rekordy) | - | - |
 
@@ -19,16 +19,16 @@ Technologie: Java 21, Maven, AWS Lambda (SnapStart), API Gateway, DynamoDB, Even
 Terraform, GitHub Actions (OIDC), CloudWatch, X-Ray.
 
 Zrodlo cen: Google Flights przez [SerpApi](https://serpapi.com/google-flights-api), szczegoly w
-[docs/fare-source.md](docs/fare-source.md).
+[docs/price-source.md](docs/price-source.md).
 
 ## Struktura
 
 ```
-events/          kontrakty zdarzen (TripAdded, TripRemoved, FareDropped)
-fare-checker/    pobieranie cen: FareProvider, SerpApiFareProvider, Lambda CheckFaresHandler
+events/          kontrakty zdarzen (TripAdded, TripRemoved, PriceDropped)
+price-checker/    pobieranie cen: FlightPriceProvider, SerpApiPriceProvider, Lambda CheckPricesHandler
 notifier/        (etap 5)
 trips/           (etap 6)
-infra/terraform/ infrastruktura AWS: budzet, Lambda Fare Checker, harmonogram
+infra/terraform/ infrastruktura AWS: budzet, Lambda Price Checker, harmonogram
 docs/            notatki i decyzje
 ```
 
@@ -40,7 +40,7 @@ Wymagania: JDK 21 (np. Amazon Corretto 21), Maven 3.9+, IntelliJ IDEA.
 mvn verify                       # kompilacja i testy (bez zapytan do SerpApi)
 ```
 
-Szybkie sprawdzenie ceny: uruchom `fare-checker/src/main/java/pl/farewatch/fares/LocalCheck.java`
+Szybkie sprawdzenie ceny: uruchom `price-checker/src/main/java/pl/flighttracker/prices/LocalCheck.java`
 ze zmienna srodowiskowa `SERPAPI_KEY` (Run -> Edit Configurations -> Environment variables).
 Kazde uruchomienie zuzywa 1 wyszukiwanie z limitu.
 
@@ -56,10 +56,10 @@ aws login --profile ps-price
 aws configure export-credentials --profile ps-price --format powershell | Invoke-Expression
 ```
 
-Jednorazowo: bucket S3 na stan Terraforma (juz utworzony).
+Jednorazowo: bucket S3 na stan Terraforma.
 
 ```powershell
-$bucket = "ps-price-monitor-tfstate-862214019234"
+$bucket = "flight-price-tracker-tfstate-862214019234"
 aws s3api create-bucket --bucket $bucket --region eu-north-1 --create-bucket-configuration LocationConstraint=eu-north-1 --profile ps-price
 aws s3api put-bucket-versioning --bucket $bucket --versioning-configuration Status=Enabled --profile ps-price
 aws s3api put-public-access-block --bucket $bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true --profile ps-price
@@ -69,7 +69,7 @@ Jednorazowo: klucz SerpApi w SSM Parameter Store (zaszyfrowany, nie trafia do re
 
 ```powershell
 $key = Read-Host "Klucz SerpApi" -AsSecureString
-aws ssm put-parameter --name /fare-watch/serpapi-key --type SecureString --profile ps-price `
+aws ssm put-parameter --name /flight-price-tracker/serpapi-key --type SecureString --profile ps-price `
   --value ([System.Net.NetworkCredential]::new("", $key).Password)
 ```
 
@@ -83,24 +83,24 @@ terraform plan
 terraform apply
 ```
 
-### Wdrozenie Fare Checkera (etap 3)
+### Wdrozenie Price Checkera (etap 3)
 
 ```powershell
-mvn -pl fare-checker -am package          # w katalogu glownym repo
+mvn -pl price-checker -am package          # w katalogu glownym repo
 cd infra\terraform
 terraform plan                            # Lambda, rola IAM, logi, harmonogram co 2 dni o 9:00
 terraform apply
 
 # reczne wywolanie (zuzywa do 11 wyszukiwan) i podglad logow
-aws lambda invoke --function-name fare-checker:live --profile ps-price out.json; type out.json
-aws logs tail /aws/lambda/fare-checker --since 15m --profile ps-price
+aws lambda invoke --function-name price-checker:live --profile ps-price out.json; type out.json
+aws logs tail /aws/lambda/price-checker --since 15m --profile ps-price
 ```
 
 ## Etapy
 
 1. [x] Wybor zrodla cen
 2. [x] Konto AWS, Terraform, alert budzetu, stan w S3
-3. [ ] Fare Checker jako Lambda uruchamiana co 2 dni
+3. [ ] Price Checker jako Lambda uruchamiana co 2 dni
 4. [ ] CI/CD w GitHub Actions
 5. [ ] Notifier i pierwsze zdarzenie przez EventBridge i SQS
 6. [ ] Trips i kopia listy tras przez zdarzenia
