@@ -1,0 +1,36 @@
+# Java / Maven
+target/
+*.class
+*.jar
+!**/src/**/*.jar
+*.log
+hs_err_pid*
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+out/
+
+# VS Code / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!example.tfvars
+.terraform.tfstate.lock.info
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Sekrety i lokalne ustawienia
+.env
+.env.*
+*.pem
