@@ -31,9 +31,10 @@ public class CheckPricesHandler implements RequestHandler<Map<String, Object>, S
                 Optional<PriceQuote> quote = provider.cheapest(query);
                 if (quote.isPresent()) {
                     PriceQuote q = quote.get();
-                    context.getLogger().log(("{\"route\":\"%s-%s\",\"date\":\"%s\",\"price\":%s,\"currency\":\"%s\","
+                    context.getLogger().log(("{\"route\":\"%s-%s\",\"date\":\"%s\",\"pricePerPerson\":%s,\"people\":%d,\"price\":%s,\"currency\":\"%s\","
                             + "\"airline\":\"%s\",\"stops\":%d,\"durationMin\":%d,\"from\":\"%s\",\"departs\":\"%s\"}")
-                            .formatted(q.origin(), q.destination(), q.departureDate(), q.price(), q.currency(),
+                            .formatted(q.origin(), q.destination(), q.departureDate(), q.pricePerPerson(query.adults()),
+                                    query.adults(), q.price(), q.currency(),
                                     q.airline().replace("\"", "'"), q.stops(), q.durationMinutes(),
                                     q.departureAirport(), q.departureTime()));
                     found++;
