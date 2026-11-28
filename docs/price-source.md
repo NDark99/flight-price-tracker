@@ -21,9 +21,9 @@ Zrodla: [zestawienie darmowych API](https://www.tripgic.com/playbook/free-travel
 
 ## Budzet zapytan
 
-Kazdy dzien kazdej trasy to 1 wyszukiwanie. Wylot 15-30.06 (16 dat) i powrot 22.06-09.07 (18 dat) to 34
-wyszukiwania na uruchomienie. Raz w tygodniu (poniedzialek 9:00) daje do 5 uruchomien, czyli do 170 wyszukiwan
-miesiecznie z 250, z zapasem na testy reczne. Limit `MAX_SEARCHES_PER_RUN = 34` chroni przed przypadkowym
-zuzyciem calego miesiaca. Blizej wylotu zawezimy daty i bedziemy sprawdzac czesciej. Harmonogram nie ponawia nieudanych uruchomien, zeby nie zuzywac limitu.
+Kazdy dzien kazdej trasy to 1 wyszukiwanie. Caly wyjazd miesci sie w 15-30.06 przy pobycie 7-9 dni, wiec
+wylot 15-23.06 (9 dat) i powrot 22-30.06 (9 dat) to 18 wyszukiwan na uruchomienie. Dwa razy w tygodniu
+(pon. i czw. 9:00) daje do 10 uruchomien, czyli do 180 wyszukiwan miesiecznie z 250, z zapasem na testy reczne.
+Limit `MAX_SEARCHES_PER_RUN = 20` chroni przed przypadkowym zuzyciem calego miesiaca. Harmonogram nie ponawia nieudanych uruchomien, zeby nie zuzywac limitu.
 
 Mozliwa optymalizacja: *Google Flights Calendar* w SerpApi (jedno zapytanie = ceny dla wielu dat), do sprawdzenia.

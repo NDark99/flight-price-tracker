@@ -30,9 +30,10 @@ variable "routes" {
     to          = string
   }))
   default = [
-    # Wylot w drugiej polowie czerwca, powrot po 7-9 dniach (najwczesniej 15.06 + 7, najpozniej 30.06 + 9).
-    { origin = "WAW", destination = "ALC", from = "2027-06-15", to = "2027-06-30" },
-    { origin = "ALC", destination = "WAW", from = "2027-06-22", to = "2027-07-09" },
+    # Caly wyjazd w drugiej polowie czerwca (15-30.06), pobyt 7-9 dni:
+    # najpozniejszy wylot 23.06 (powrot 30.06), najwczesniejszy powrot 22.06 (wylot 15.06).
+    { origin = "WAW", destination = "ALC", from = "2027-06-15", to = "2027-06-23" },
+    { origin = "ALC", destination = "WAW", from = "2027-06-22", to = "2027-06-30" },
   ]
 }
 
@@ -43,15 +44,15 @@ variable "adults" {
 }
 
 variable "max_searches_per_run" {
-  description = "Bezpiecznik: maks. wyszukiwan SerpApi na jedno uruchomienie (darmowy plan: 250 miesiecznie; raz w tygodniu = do 5 uruchomien, 5 x 34 = 170)."
+  description = "Bezpiecznik: maks. wyszukiwan SerpApi na jedno uruchomienie (darmowy plan: 250 miesiecznie; 2 razy w tygodniu = do 10 uruchomien, 10 x 18 = 180)."
   type        = number
-  default     = 34
+  default     = 20
 }
 
 variable "schedule_expression" {
-  description = "Kiedy sprawdzac ceny (czas Europe/Warsaw). Na start raz w tygodniu, w poniedzialek o 9:00; blizej wylotu mozna czesciej przy wezszych datach."
+  description = "Kiedy sprawdzac ceny (czas Europe/Warsaw). Na start 2 razy w tygodniu: poniedzialek i czwartek o 9:00."
   type        = string
-  default     = "cron(0 9 ? * MON *)"
+  default     = "cron(0 9 ? * MON,THU *)"
 }
 
 variable "serpapi_key_parameter" {

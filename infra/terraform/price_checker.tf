@@ -88,7 +88,7 @@ resource "aws_lambda_alias" "price_checker_live" {
   function_version = aws_lambda_function.price_checker.version
 }
 
-# --- Harmonogram: domyslnie raz w tygodniu o 9:00 czasu polskiego (do 34 wyszukiwan x 5 uruchomien = do 170/mies.) ---
+# --- Harmonogram: domyslnie pon. i czw. o 9:00 czasu polskiego (18 dat, limit 20 x do 10 uruchomien = do 200/mies.) ---
 data "aws_iam_policy_document" "scheduler_assume" {
   statement {
     actions = ["sts:AssumeRole"]

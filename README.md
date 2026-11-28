@@ -1,7 +1,7 @@
 # Flight Price Tracker
 
 Sledzenie cen lotow zbudowane jako mikroserwisy na AWS. Dodajesz trase i okno dat (np. Warszawa Chopin -> Alicante,
-wylot w drugiej polowie czerwca 2027, powrot po 7-9 dniach, 4 osoby), system raz w tygodniu sprawdza najtansze loty na kazda date i wysyla maila, gdy cena spadnie.
+wyjazd na 7-9 dni w drugiej polowie czerwca 2027, 4 osoby), system 2 razy w tygodniu sprawdza najtansze loty na kazda date i wysyla maila, gdy cena spadnie.
 
 Projekt portfolio: pokazuje komunikacje miedzy serwisami (REST i zdarzenia), baze per serwis,
 infrastrukture jako kod i CI/CD, przy kosztach bliskich zera.
@@ -88,7 +88,7 @@ terraform apply
 ```powershell
 mvn -pl price-checker -am package          # w katalogu glownym repo
 cd infra\terraform
-terraform plan                            # Lambda, rola IAM, logi, harmonogram (poniedzialek 9:00)
+terraform plan                            # Lambda, rola IAM, logi, harmonogram (pon. i czw. 9:00)
 terraform apply
 
 # reczne wywolanie (zuzywa do 11 wyszukiwan) i podglad logow
