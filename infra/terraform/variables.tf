@@ -43,6 +43,12 @@ variable "adults" {
   default     = 4
 }
 
+variable "stay_days" {
+  description = "Dlugosc pobytu (dni) przy szukaniu najtanszej pary wylot + powrot."
+  type        = object({ min = number, max = number })
+  default     = { min = 7, max = 9 }
+}
+
 variable "max_searches_per_run" {
   description = "Bezpiecznik: maks. wyszukiwan SerpApi na jedno uruchomienie (darmowy plan: 250 miesiecznie; 2 razy w tygodniu = do 10 uruchomien, 10 x 18 = 180)."
   type        = number

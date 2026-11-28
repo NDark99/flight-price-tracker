@@ -25,10 +25,10 @@ Zrodlo cen: Google Flights przez [SerpApi](https://serpapi.com/google-flights-ap
 
 ```
 events/          kontrakty zdarzen (TripAdded, TripRemoved, PriceDropped)
-price-checker/    pobieranie cen: FlightPriceProvider, SerpApiPriceProvider, Lambda CheckPricesHandler
+price-checker/   pobieranie cen (SerpApi), historia (DynamoDB), PriceDropped (EventBridge), najtansza para wylot + powrot
 notifier/        (etap 5)
 trips/           (etap 6)
-infra/terraform/ infrastruktura AWS: budzet, Lambda Price Checker, harmonogram
+infra/terraform/ infrastruktura AWS: budzet, Lambda Price Checker, harmonogram, tabela historii, szyna zdarzen
 docs/            notatki i decyzje
 ```
 
@@ -94,16 +94,20 @@ terraform apply
 # reczne wywolanie (zuzywa do 11 wyszukiwan) i podglad logow
 aws lambda invoke --function-name price-checker:live --profile flight-price out.json; type out.json
 aws logs tail /aws/lambda/price-checker --since 15m --profile flight-price
+aws logs tail /aws/events/flight-price-tracker --since 1d --profile flight-price   # zdarzenia z szyny (PriceDropped)
 ```
+
+Ceny w logach i zdarzeniach sa **na osobe** (`pricePerPerson`); Google Flights zwraca cene laczna za wszystkich.
 
 ## Etapy
 
 1. [x] Wybor zrodla cen
 2. [x] Konto AWS, Terraform, alert budzetu, stan w S3
-3. [ ] Price Checker jako Lambda uruchamiana wedlug harmonogramu
-4. [ ] CI/CD w GitHub Actions
-5. [ ] Notifier i pierwsze zdarzenie przez EventBridge i SQS
+3. [x] Price Checker jako Lambda uruchamiana wedlug harmonogramu
+4. [x] Historia cen w DynamoDB, zdarzenie `PriceDropped` na szynie EventBridge, najtansza para wylot + powrot
+5. [ ] Notifier: `PriceDropped` przez SQS z DLQ, mail przez SES
 6. [ ] Trips i kopia listy tras przez zdarzenia
-7. [ ] Niezawodnosc i monitoring
-8. [ ] Rozbudowa
-9. [ ] Demo i opis decyzji
+7. [ ] CI/CD w GitHub Actions
+8. [ ] Niezawodnosc i monitoring
+9. [ ] Rozbudowa
+10. [ ] Demo i opis decyzji

@@ -2,53 +2,121 @@ package pl.flighttracker.prices;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
+import pl.flighttracker.events.PriceDropped;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.eventbridge.EventBridgeClient;
 import software.amazon.awssdk.services.ssm.SsmClient;
 import software.amazon.awssdk.services.ssm.model.GetParameterRequest;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * Lambda uruchamiana przez EventBridge Scheduler. Dla kazdej daty wylotu z okna pobiera najtanszy lot
- * i zapisuje wynik w logach (JSON). Kolejne etapy: historia w DynamoDB i zdarzenie PriceDropped.
+ * Lambda uruchamiana przez EventBridge Scheduler. Dla kazdej trasy i daty:
+ * pobiera najtanszy lot, porownuje z poprzednia cena z historii (DynamoDB), zapisuje nowa cene
+ * i publikuje {@link PriceDropped}, gdy cena spadla. Na koniec loguje najtansza pare wylot + powrot.
  */
 public class CheckPricesHandler implements RequestHandler<Map<String, Object>, String> {
 
-    private final TripConfig trip = TripConfig.fromEnv(System.getenv());
+    private final TripConfig trip;
+    private final Supplier<FlightPriceProvider> providerFactory;
+    private final PriceHistory history;
+    private final EventPublisher publisher;
+    private final int stayMinDays;
+    private final int stayMaxDays;
     private FlightPriceProvider provider; // tworzony przy pierwszym wywolaniu: klucz API nie trafia do snapshotu SnapStart
+
+    public CheckPricesHandler() {
+        this(TripConfig.fromEnv(System.getenv()),
+                () -> new SerpApiPriceProvider(readApiKey(System.getenv("SERPAPI_KEY_PARAM"))),
+                new DynamoDbPriceHistory(
+                        DynamoDbClient.builder().httpClient(UrlConnectionHttpClient.create()).build(),
+                        System.getenv("PRICE_TABLE")),
+                new EventBridgePublisher(
+                        EventBridgeClient.builder().httpClient(UrlConnectionHttpClient.create()).build(),
+                        System.getenv("EVENT_BUS")),
+                Integer.parseInt(System.getenv().getOrDefault("STAY_MIN_DAYS", "7")),
+                Integer.parseInt(System.getenv().getOrDefault("STAY_MAX_DAYS", "9")));
+    }
+
+    CheckPricesHandler(TripConfig trip, Supplier<FlightPriceProvider> providerFactory, PriceHistory history,
+                       EventPublisher publisher, int stayMinDays, int stayMaxDays) {
+        this.trip = trip;
+        this.providerFactory = providerFactory;
+        this.history = history;
+        this.publisher = publisher;
+        this.stayMinDays = stayMinDays;
+        this.stayMaxDays = stayMaxDays;
+    }
 
     @Override
     public String handleRequest(Map<String, Object> event, Context context) {
+        return run(context.getLogger()::log);
+    }
+
+    String run(Consumer<String> log) {
         if (provider == null) {
-            provider = new SerpApiPriceProvider(readApiKey(System.getenv("SERPAPI_KEY_PARAM")));
+            provider = providerFactory.get();
         }
         int found = 0;
         int empty = 0;
         int failed = 0;
+        int dropped = 0;
+        List<PriceRecord> prices = new ArrayList<>();
         for (PriceQuery query : trip.queries()) {
             try {
                 Optional<PriceQuote> quote = provider.cheapest(query);
-                if (quote.isPresent()) {
-                    PriceQuote q = quote.get();
-                    context.getLogger().log(("{\"route\":\"%s-%s\",\"date\":\"%s\",\"pricePerPerson\":%s,\"people\":%d,\"price\":%s,\"currency\":\"%s\","
-                            + "\"airline\":\"%s\",\"stops\":%d,\"durationMin\":%d,\"from\":\"%s\",\"departs\":\"%s\"}")
-                            .formatted(q.origin(), q.destination(), q.departureDate(), q.pricePerPerson(query.adults()),
-                                    query.adults(), q.price(), q.currency(),
-                                    q.airline().replace("\"", "'"), q.stops(), q.durationMinutes(),
-                                    q.departureAirport(), q.departureTime()));
-                    found++;
-                } else {
-                    context.getLogger().log("{\"date\":\"%s\",\"result\":\"no flights\"}".formatted(query.departureDate()));
+                if (quote.isEmpty()) {
+                    log.accept("{\"route\":\"%s-%s\",\"date\":\"%s\",\"result\":\"no flights\"}"
+                            .formatted(query.origin(), query.destination(), query.departureDate()));
                     empty++;
+                    continue;
                 }
-            } catch (PriceFetchException e) {
-                // Blad jednej daty nie przerywa sprawdzania pozostalych.
-                context.getLogger().log("{\"date\":\"%s\",\"error\":\"%s\"}".formatted(query.departureDate(), e.getMessage()));
+                PriceRecord current = PriceRecord.of(quote.get(), query.adults());
+                Optional<PriceRecord> previous = history.latest(current.route(), current.departureDate());
+                history.save(current);
+                prices.add(current);
+                found++;
+                log.accept(("{\"route\":\"%s\",\"date\":\"%s\",\"pricePerPerson\":%s,\"previousPerPerson\":%s,"
+                        + "\"people\":%d,\"currency\":\"%s\",\"airline\":\"%s\",\"stops\":%d,\"departs\":\"%s\"}")
+                        .formatted(current.route(), current.departureDate(), current.pricePerPerson(),
+                                previous.map(p -> p.pricePerPerson().toPlainString()).orElse("null"),
+                                current.people(), current.currency(), current.airline().replace("\"", "'"),
+                                current.stops(), current.departs()));
+                Optional<PriceDropped> drop = PriceChange.detect(previous, current);
+                if (drop.isPresent()) {
+                    publisher.publish(drop.get());
+                    dropped++;
+                    log.accept("{\"event\":\"PriceDropped\",\"detail\":" + EventBridgePublisher.toJson(drop.get()) + "}");
+                }
+            } catch (PriceFetchException | RuntimeException e) {
+                // Blad jednej daty (zrodlo cen, DynamoDB, EventBridge) nie przerywa sprawdzania pozostalych.
+                log.accept("{\"route\":\"%s-%s\",\"date\":\"%s\",\"error\":\"%s\"}".formatted(query.origin(),
+                        query.destination(), query.departureDate(), String.valueOf(e.getMessage()).replace("\"", "'")));
                 failed++;
             }
         }
-        return "found=%d empty=%d failed=%d".formatted(found, empty, failed);
+        logBestTrip(prices, log);
+        return "found=%d empty=%d failed=%d dropped=%d".formatted(found, empty, failed, dropped);
+    }
+
+    private void logBestTrip(List<PriceRecord> prices, Consumer<String> log) {
+        if (trip.routes().isEmpty()) {
+            return;
+        }
+        TripConfig.Route first = trip.routes().get(0);
+        BestTrip.find(prices, first.origin(), first.destination(), stayMinDays, stayMaxDays).ifPresent(best ->
+                log.accept(("{\"bestTrip\":{\"out\":\"%s\",\"back\":\"%s\",\"days\":%d,\"totalPerPerson\":%s,"
+                        + "\"outPerPerson\":%s,\"backPerPerson\":%s,\"outAirline\":\"%s\",\"backAirline\":\"%s\"}}")
+                        .formatted(best.outbound().departureDate(), best.inbound().departureDate(), best.days(),
+                                best.totalPerPerson(), best.outbound().pricePerPerson(),
+                                best.inbound().pricePerPerson(), best.outbound().airline(),
+                                best.inbound().airline())));
     }
 
     private static String readApiKey(String parameterName) {
