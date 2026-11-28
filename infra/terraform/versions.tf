@@ -11,7 +11,7 @@ terraform {
   # Stan Terraforma trzymamy w S3, zeby nie zginal z dysku i zeby GitHub Actions mogl z niego korzystac.
   # Bucket tworzymy raz recznie przez AWS CLI (patrz README, sekcja Infrastruktura).
   backend "s3" {
-    bucket       = "ps-price-monitor-tfstate-862214019234"
+    bucket       = "flight-price-tracker-tfstate-862214019234"
     key          = "dev/terraform.tfstate"
     region       = "eu-north-1"
     use_lockfile = true

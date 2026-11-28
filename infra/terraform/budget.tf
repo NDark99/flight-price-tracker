@@ -1,6 +1,6 @@
 # Pierwszy zasob w projekcie: alert, zanim cokolwiek zacznie kosztowac.
 resource "aws_budgets_budget" "monthly" {
-  name         = "ps-price-monitor-monthly"
+  name         = "flight-price-tracker-monthly"
   budget_type  = "COST"
   limit_amount = var.monthly_budget_usd
   limit_unit   = "USD"

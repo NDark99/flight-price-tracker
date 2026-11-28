@@ -1,34 +1,34 @@
-# PS Price Monitor
+# Flight Price Tracker
 
-Monitor cen gier z PlayStation Store zbudowany jako mikroserwisy na AWS. Dodajesz gry do obserwowanych,
-system raz dziennie sprawdza ich ceny i wysyla maila, gdy cena spadnie.
+Sledzenie cen lotow zbudowane jako mikroserwisy na AWS. Dodajesz trase i okno dat (np. Warszawa Chopin -> Alicante,
+wyjazd na 7-9 dni w drugiej polowie czerwca 2027, 4 osoby), system 2 razy w tygodniu sprawdza najtansze loty na kazda date i wysyla maila, gdy cena spadnie.
 
-Projekt portfolio: celem jest pokazanie komunikacji miedzy serwisami (REST i zdarzenia), bazy per serwis,
-infrastruktury jako kodu i CI/CD, przy kosztach bliskich zera.
+Projekt portfolio: pokazuje komunikacje miedzy serwisami (REST i zdarzenia), baze per serwis,
+infrastrukture jako kod i CI/CD, przy kosztach bliskich zera.
 
 ## Architektura
 
 | Serwis | Odpowiada za | Dane | Komunikacja |
 | --- | --- | --- | --- |
-| `watchlist` | Lista obserwowanych gier | DynamoDB | REST przez API Gateway, publikuje `GameAdded`, `GameRemoved` |
-| `price-checker` | Codzienne pobieranie cen i historia | DynamoDB | EventBridge Scheduler, publikuje `PriceDropped` |
+| `trips` | Sledzone trasy i okna dat | DynamoDB | REST przez API Gateway, publikuje `TripAdded`, `TripRemoved` |
+| `price-checker` | Najnizsze ceny na kazda date i ich historia | DynamoDB | EventBridge Scheduler, publikuje `PriceDropped` |
 | `notifier` | Mail o spadku ceny | DynamoDB | SQS z DLQ, wysylka przez SES |
 | `events` | Wspolne kontrakty zdarzen (tylko rekordy) | - | - |
 
-Technologie: Java 21, Maven, AWS Lambda (SnapStart), API Gateway, DynamoDB, EventBridge, SQS, SES,
+Technologie: Java 21, Maven, AWS Lambda (SnapStart), API Gateway, DynamoDB, EventBridge, SQS, SES, SSM Parameter Store,
 Terraform, GitHub Actions (OIDC), CloudWatch, X-Ray.
 
-Zrodlo cen: blok JSON-LD (schema.org/Product) na stronie produktu PS Store, szczegoly w
-[docs/price-source-check.md](docs/price-source-check.md).
+Zrodlo cen: Google Flights przez [SerpApi](https://serpapi.com/google-flights-api), szczegoly w
+[docs/price-source.md](docs/price-source.md).
 
 ## Struktura
 
 ```
-events/          kontrakty zdarzen (GameAdded, GameRemoved, PriceDropped)
-price-checker/   pobieranie cen: PriceProvider, PsStorePageProvider, Lambda CheckPricesHandler
+events/          kontrakty zdarzen (TripAdded, TripRemoved, PriceDropped)
+price-checker/    pobieranie cen: FlightPriceProvider, SerpApiPriceProvider, Lambda CheckPricesHandler
 notifier/        (etap 5)
-watchlist/       (etap 6)
-infra/terraform/ infrastruktura AWS, na razie alert budzetu
+trips/           (etap 6)
+infra/terraform/ infrastruktura AWS: budzet, Lambda Price Checker, harmonogram
 docs/            notatki i decyzje
 ```
 
@@ -37,10 +37,12 @@ docs/            notatki i decyzje
 Wymagania: JDK 21 (np. Amazon Corretto 21), Maven 3.9+, IntelliJ IDEA.
 
 ```bash
-mvn verify                       # kompilacja i testy
+mvn verify                       # kompilacja i testy (bez zapytan do SerpApi)
 ```
 
-Szybkie sprawdzenie cen: w IntelliJ uruchom `price-checker/src/main/java/pl/psprice/checker/LocalCheck.java`.
+Szybkie sprawdzenie ceny: uruchom `price-checker/src/main/java/pl/flighttracker/prices/LocalCheck.java`
+ze zmienna srodowiskowa `SERPAPI_KEY` (Run -> Edit Configurations -> Environment variables).
+Kazde uruchomienie zuzywa 1 wyszukiwanie z limitu.
 
 ## Infrastruktura
 
@@ -49,18 +51,26 @@ Region: `eu-north-1` (Sztokholm), region domowy konta AWS.
 Logowanie (nowe konta AWS z Builder ID):
 
 ```powershell
-aws login --profile ps-price
+aws login --profile flight-price
 # Terraform (provider 5.x) nie czyta jeszcze sesji z `aws login`, wiec przekazujemy mu tymczasowe klucze:
-aws configure export-credentials --profile ps-price --format powershell | Invoke-Expression
+aws configure export-credentials --profile flight-price --format powershell | Invoke-Expression
 ```
 
 Jednorazowo: bucket S3 na stan Terraforma.
 
 ```powershell
-$bucket = "ps-price-monitor-tfstate-862214019234"
-aws s3api create-bucket --bucket $bucket --region eu-north-1 --create-bucket-configuration LocationConstraint=eu-north-1 --profile ps-price
-aws s3api put-bucket-versioning --bucket $bucket --versioning-configuration Status=Enabled --profile ps-price
-aws s3api put-public-access-block --bucket $bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true --profile ps-price
+$bucket = "flight-price-tracker-tfstate-862214019234"
+aws s3api create-bucket --bucket $bucket --region eu-north-1 --create-bucket-configuration LocationConstraint=eu-north-1 --profile flight-price
+aws s3api put-bucket-versioning --bucket $bucket --versioning-configuration Status=Enabled --profile flight-price
+aws s3api put-public-access-block --bucket $bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true --profile flight-price
+```
+
+Jednorazowo: klucz SerpApi w SSM Parameter Store (zaszyfrowany, nie trafia do repo ani do stanu Terraforma).
+
+```powershell
+$key = Read-Host "Klucz SerpApi" -AsSecureString
+aws ssm put-parameter --name /flight-price-tracker/serpapi-key --type SecureString --profile flight-price `
+  --value ([System.Net.NetworkCredential]::new("", $key).Password)
 ```
 
 Praca z Terraformem:
@@ -73,14 +83,27 @@ terraform plan
 terraform apply
 ```
 
+### Wdrozenie Price Checkera (etap 3)
+
+```powershell
+mvn -pl price-checker -am package          # w katalogu glownym repo
+cd infra\terraform
+terraform plan                            # Lambda, rola IAM, logi, harmonogram (pon. i czw. 9:00)
+terraform apply
+
+# reczne wywolanie (zuzywa do 11 wyszukiwan) i podglad logow
+aws lambda invoke --function-name price-checker:live --profile flight-price out.json; type out.json
+aws logs tail /aws/lambda/price-checker --since 15m --profile flight-price
+```
+
 ## Etapy
 
-1. [x] Sprawdzenie zrodla cen
-2. [ ] Konto AWS, Terraform, alert budzetu, SES
-3. [ ] Price Checker jako Lambda uruchamiana codziennie
+1. [x] Wybor zrodla cen
+2. [x] Konto AWS, Terraform, alert budzetu, stan w S3
+3. [ ] Price Checker jako Lambda uruchamiana wedlug harmonogramu
 4. [ ] CI/CD w GitHub Actions
 5. [ ] Notifier i pierwsze zdarzenie przez EventBridge i SQS
-6. [ ] Watchlist i kopia listy gier przez zdarzenia
+6. [ ] Trips i kopia listy tras przez zdarzenia
 7. [ ] Niezawodnosc i monitoring
 8. [ ] Rozbudowa
 9. [ ] Demo i opis decyzji
