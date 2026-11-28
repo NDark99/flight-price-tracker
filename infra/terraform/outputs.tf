@@ -17,3 +17,8 @@ output "events_log_group" {
   description = "Podglad wszystkich zdarzen z szyny EventBridge."
   value       = aws_cloudwatch_log_group.events.name
 }
+
+output "notifier_dlq" {
+  description = "Kolejka wiadomosci, ktorych Notifier nie zdolal obsluzyc po 3 probach."
+  value       = aws_sqs_queue.notifier_dlq.name
+}

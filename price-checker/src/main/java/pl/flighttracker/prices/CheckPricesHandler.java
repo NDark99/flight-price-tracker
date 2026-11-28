@@ -2,6 +2,7 @@ package pl.flighttracker.prices;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
+import pl.flighttracker.events.BestTripFound;
 import pl.flighttracker.events.PriceDropped;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -19,7 +20,7 @@ import java.util.function.Supplier;
 /**
  * Lambda uruchamiana przez EventBridge Scheduler. Dla kazdej trasy i daty:
  * pobiera najtanszy lot, porownuje z poprzednia cena z historii (DynamoDB), zapisuje nowa cene
- * i publikuje {@link PriceDropped}, gdy cena spadla. Na koniec loguje najtansza pare wylot + powrot.
+ * i publikuje {@link PriceDropped}, gdy cena spadla. Na koniec publikuje {@link BestTripFound}: najtansza pare wylot + powrot.
  */
 public class CheckPricesHandler implements RequestHandler<Map<String, Object>, String> {
 
@@ -90,7 +91,7 @@ public class CheckPricesHandler implements RequestHandler<Map<String, Object>, S
                                 current.stops(), current.departs()));
                 Optional<PriceDropped> drop = PriceChange.detect(previous, current);
                 if (drop.isPresent()) {
-                    publisher.publish(drop.get());
+                    publisher.publish(PriceDropped.DETAIL_TYPE, drop.get());
                     dropped++;
                     log.accept("{\"event\":\"PriceDropped\",\"detail\":" + EventBridgePublisher.toJson(drop.get()) + "}");
                 }
@@ -110,13 +111,21 @@ public class CheckPricesHandler implements RequestHandler<Map<String, Object>, S
             return;
         }
         TripConfig.Route first = trip.routes().get(0);
-        BestTrip.find(prices, first.origin(), first.destination(), stayMinDays, stayMaxDays).ifPresent(best ->
-                log.accept(("{\"bestTrip\":{\"out\":\"%s\",\"back\":\"%s\",\"days\":%d,\"totalPerPerson\":%s,"
-                        + "\"outPerPerson\":%s,\"backPerPerson\":%s,\"outAirline\":\"%s\",\"backAirline\":\"%s\"}}")
-                        .formatted(best.outbound().departureDate(), best.inbound().departureDate(), best.days(),
-                                best.totalPerPerson(), best.outbound().pricePerPerson(),
-                                best.inbound().pricePerPerson(), best.outbound().airline(),
-                                best.inbound().airline())));
+        BestTrip.find(prices, first.origin(), first.destination(), stayMinDays, stayMaxDays).ifPresent(best -> {
+            PriceRecord out = best.outbound();
+            PriceRecord back = best.inbound();
+            BestTripFound event = new BestTripFound(out.origin(), out.destination(), out.departureDate(),
+                    back.departureDate(), best.days(), out.people(), best.totalPerPerson(), out.pricePerPerson(),
+                    back.pricePerPerson(), out.currency(), out.airline(), back.airline(), out.departs(),
+                    back.departs(), out.checkedAt());
+            log.accept("{\"bestTrip\":" + EventBridgePublisher.toJson(event) + "}");
+            try {
+                publisher.publish(BestTripFound.DETAIL_TYPE, event);
+            } catch (RuntimeException e) {
+                log.accept("{\"bestTrip\":\"publish failed\",\"error\":\"%s\"}"
+                        .formatted(String.valueOf(e.getMessage()).replace("\"", "'")));
+            }
+        });
     }
 
     private static String readApiKey(String parameterName) {

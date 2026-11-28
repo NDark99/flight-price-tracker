@@ -11,8 +11,8 @@ infrastrukture jako kod i CI/CD, przy kosztach bliskich zera.
 | Serwis | Odpowiada za | Dane | Komunikacja |
 | --- | --- | --- | --- |
 | `trips` | Sledzone trasy i okna dat | DynamoDB | REST przez API Gateway, publikuje `TripAdded`, `TripRemoved` |
-| `price-checker` | Najnizsze ceny na kazda date i ich historia | DynamoDB | EventBridge Scheduler, publikuje `PriceDropped` |
-| `notifier` | Mail o spadku ceny | DynamoDB | SQS z DLQ, wysylka przez SES |
+| `price-checker` | Najnizsze ceny na kazda date i ich historia | DynamoDB | EventBridge Scheduler, publikuje `PriceDropped`, `BestTripFound` |
+| `notifier` | Mail, gdy najlepsza para wylot + powrot to okazja | DynamoDB | SQS z DLQ (regula EventBridge), wysylka przez SES |
 | `events` | Wspolne kontrakty zdarzen (tylko rekordy) | - | - |
 
 Technologie: Java 21, Maven, AWS Lambda (SnapStart), API Gateway, DynamoDB, EventBridge, SQS, SES, SSM Parameter Store,
@@ -24,9 +24,9 @@ Zrodlo cen: Google Flights przez [SerpApi](https://serpapi.com/google-flights-ap
 ## Struktura
 
 ```
-events/          kontrakty zdarzen (TripAdded, TripRemoved, PriceDropped)
+events/          kontrakty zdarzen (TripAdded, TripRemoved, PriceDropped, BestTripFound)
 price-checker/   pobieranie cen (SerpApi), historia (DynamoDB), PriceDropped (EventBridge), najtansza para wylot + powrot
-notifier/        (etap 5)
+notifier/        alerty: regula okazji (Alerts), idempotencja (DynamoDB notifications), mail przez SES
 trips/           (etap 6)
 infra/terraform/ infrastruktura AWS: budzet, Lambda Price Checker, harmonogram, tabela historii, szyna zdarzen
 docs/            notatki i decyzje
@@ -105,7 +105,7 @@ Ceny w logach i zdarzeniach sa **na osobe** (`pricePerPerson`); Google Flights z
 2. [x] Konto AWS, Terraform, alert budzetu, stan w S3
 3. [x] Price Checker jako Lambda uruchamiana wedlug harmonogramu
 4. [x] Historia cen w DynamoDB, zdarzenie `PriceDropped` na szynie EventBridge, najtansza para wylot + powrot
-5. [ ] Notifier: `PriceDropped` przez SQS z DLQ, mail przez SES
+5. [x] Notifier: zdarzenia przez SQS z DLQ, regula "okazja", mail przez SES, idempotencja
 6. [ ] Trips i kopia listy tras przez zdarzenia
 7. [ ] CI/CD w GitHub Actions
 8. [ ] Niezawodnosc i monitoring

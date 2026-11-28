@@ -24,12 +24,12 @@ public class EventBridgePublisher implements EventPublisher {
     }
 
     @Override
-    public void publish(PriceDropped event) {
+    public void publish(String detailType, Object detail) {
         var response = events.putEvents(b -> b.entries(PutEventsRequestEntry.builder()
                 .eventBusName(busName)
                 .source(PriceDropped.SOURCE)
-                .detailType(PriceDropped.DETAIL_TYPE)
-                .detail(toJson(event))
+                .detailType(detailType)
+                .detail(toJson(detail))
                 .build()));
         if (response.failedEntryCount() > 0) {
             throw new IllegalStateException("EventBridge odrzucil zdarzenie: " + response.entries().get(0).errorMessage());
