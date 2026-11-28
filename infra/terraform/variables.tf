@@ -11,7 +11,7 @@ variable "environment" {
 }
 
 variable "alert_email" {
-  description = "Adres, na ktory przyjda alerty budzetu (podaj w pliku terraform.tfvars, ktory nie trafia do repo)."
+  description = "Adres na alerty budzetu i maile o cenach z Notifiera (podaj w pliku terraform.tfvars, ktory nie trafia do repo)."
   type        = string
 }
 
@@ -41,6 +41,25 @@ variable "adults" {
   description = "Liczba doroslych pasazerow; cena w logach jest laczna za wszystkich."
   type        = number
   default     = 4
+}
+
+variable "alert_rule" {
+  description = "Kiedy Notifier wysyla mail: DEAL (najlepsza para tansza o min_drop_per_person od ostatniego maila albo pierwszy raz ponizej threshold_per_person), BEST_TRIP_CHEAPER (najlepsza para potaniala), ANY_DROP (dowolna data tansza o min_drop_per_person), BEST_TRIP_BELOW (najlepsza para ponizej threshold_per_person). Kwoty w zl na osobe."
+  type = object({
+    mode                 = string
+    min_drop_per_person  = number
+    threshold_per_person = number
+  })
+  default = {
+    mode                 = "DEAL"
+    min_drop_per_person  = 30
+    threshold_per_person = 550
+  }
+
+  validation {
+    condition     = contains(["DEAL", "BEST_TRIP_CHEAPER", "ANY_DROP", "BEST_TRIP_BELOW"], var.alert_rule.mode)
+    error_message = "alert_rule.mode musi byc jednym z: DEAL, BEST_TRIP_CHEAPER, ANY_DROP, BEST_TRIP_BELOW."
+  }
 }
 
 variable "stay_days" {
