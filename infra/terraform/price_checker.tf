@@ -1,4 +1,4 @@
-# Etap 3: Price Checker jako Lambda uruchamiana co 3 dni.
+# Etap 3: Price Checker jako Lambda uruchamiana wedlug harmonogramu (var.schedule_expression).
 # Przed `terraform apply` zbuduj paczke: `mvn -pl price-checker -am package` (w katalogu glownym repo).
 # Klucz SerpApi zapisz raz w SSM (patrz README); Terraform zna tylko nazwe parametru, nie sam klucz.
 
@@ -88,7 +88,7 @@ resource "aws_lambda_alias" "price_checker_live" {
   function_version = aws_lambda_function.price_checker.version
 }
 
-# --- Harmonogram: co 3 dni o 9:00 czasu polskiego (do 20 wyszukiwan x 11 uruchomien = do 220/mies.) ---
+# --- Harmonogram: domyslnie raz w tygodniu o 9:00 czasu polskiego (do 34 wyszukiwan x 5 uruchomien = do 170/mies.) ---
 data "aws_iam_policy_document" "scheduler_assume" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -118,8 +118,8 @@ resource "aws_iam_role_policy" "price_checker_scheduler" {
 }
 
 resource "aws_scheduler_schedule" "price_checker" {
-  name                         = "${local.price_checker_name}-every-3-days"
-  schedule_expression          = "cron(0 9 */3 * ? *)"
+  name                         = "${local.price_checker_name}-schedule"
+  schedule_expression          = var.schedule_expression
   schedule_expression_timezone = "Europe/Warsaw"
 
   flexible_time_window {

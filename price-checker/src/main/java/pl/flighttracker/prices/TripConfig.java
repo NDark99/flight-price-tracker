@@ -38,7 +38,7 @@ public record TripConfig(List<Route> routes, int adults, String currency, int ma
                 List.copyOf(routes),
                 Integer.parseInt(env.getOrDefault("ADULTS", "1")),
                 env.getOrDefault("CURRENCY", "PLN"),
-                Integer.parseInt(env.getOrDefault("MAX_SEARCHES_PER_RUN", "20")));
+                Integer.parseInt(env.getOrDefault("MAX_SEARCHES_PER_RUN", "34")));
     }
 
     /** Jedno wyszukiwanie na kazdy dzien kazdej trasy, ograniczone limitem na uruchomienie (ochrona limitu SerpApi). */
