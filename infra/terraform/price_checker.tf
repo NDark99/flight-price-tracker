@@ -120,8 +120,8 @@ resource "aws_iam_role_policy" "price_checker_scheduler" {
   policy = data.aws_iam_policy_document.price_checker_scheduler.json
 }
 
-resource "aws_scheduler_schedule" "price_checker_every-2-days" {
-  name                         = "${local.price_checker_name}-daily"
+resource "aws_scheduler_schedule" "price_checker" {
+  name                         = "${local.price_checker_name}-every-2-days"
   schedule_expression          = "cron(0 9 */2 * ? *)"
   schedule_expression_timezone = "Europe/Warsaw"
 
