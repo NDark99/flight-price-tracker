@@ -29,6 +29,7 @@ class SerpApiResponseParserTest {
         assertEquals(365, q.durationMinutes());
         assertEquals(LocalDate.parse("2027-06-20"), q.departureDate());
         assertEquals("PLN", q.currency());
+        assertEquals("WAW", q.departureAirport());
     }
 
     @Test

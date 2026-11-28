@@ -7,5 +7,6 @@ import java.time.LocalDate;
 /** Najtansza znaleziona oferta dla jednej daty wylotu. */
 public record PriceQuote(String origin, String destination, LocalDate departureDate,
                         BigDecimal price, String currency, String airline, int stops,
-                        int durationMinutes, Instant checkedAt) {
+                        int durationMinutes, String departureAirport,
+                        String departureTime, Instant checkedAt) {
 }

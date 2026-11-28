@@ -51,8 +51,11 @@ public final class SerpApiResponseParser {
         JsonNode legs = offer.path("flights");
         String airline = legs.isArray() && !legs.isEmpty() ? legs.get(0).path("airline").asText("") : "";
         int stops = legs.isArray() ? Math.max(0, legs.size() - 1) : 0;
+        JsonNode departure = legs.isArray() && !legs.isEmpty() ? legs.get(0).path("departure_airport") : null;
+        String departureAirport = departure != null ? departure.path("id").asText("") : "";
+        String departureTime = departure != null ? departure.path("time").asText("") : "";
         return new PriceQuote(query.origin(), query.destination(), query.departureDate(),
                 new BigDecimal(offer.get("price").asText()), query.currency(), airline, stops,
-                offer.path("total_duration").asInt(0), checkedAt);
+                offer.path("total_duration").asInt(0), departureAirport, departureTime, checkedAt);
     }
 }
