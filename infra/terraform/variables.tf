@@ -21,22 +21,31 @@ variable "monthly_budget_usd" {
   default     = "10"
 }
 
-variable "trip" {
-  description = "Sledzona trasa (etap 3; od etapu 6 trasy przyjda z serwisu Trips)."
-  type = object({
-    origin         = string
-    destination    = string
-    departure_from = string
-    departure_to   = string
-    adults         = number
-  })
-  default = {
-    origin         = "WAW"
-    destination    = "ALC"
-    departure_from = "2027-06-20"
-    departure_to   = "2027-06-30"
-    adults         = 1
-  }
+variable "routes" {
+  description = "Sledzone trasy w jedna strone z oknem dat wylotu (etap 3; od etapu 6 trasy przyjda z serwisu Trips). Kazdy dzien kazdej trasy to 1 wyszukiwanie SerpApi."
+  type = list(object({
+    origin      = string
+    destination = string
+    from        = string
+    to          = string
+  }))
+  default = [
+    { origin = "WAW", destination = "ALC", from = "2027-06-20", to = "2027-06-30" },
+    # Powrot: dopisz, gdy znamy okno dat, np.
+    # { origin = "ALC", destination = "WAW", from = "2027-06-27", to = "2027-07-07" },
+  ]
+}
+
+variable "adults" {
+  description = "Liczba doroslych pasazerow; cena w logach jest laczna za wszystkich."
+  type        = number
+  default     = 4
+}
+
+variable "max_searches_per_run" {
+  description = "Bezpiecznik: maks. wyszukiwan SerpApi na jedno uruchomienie (darmowy plan: 250 miesiecznie, uruchomienie co 3 dni = do 11 razy w miesiacu)."
+  type        = number
+  default     = 20
 }
 
 variable "serpapi_key_parameter" {

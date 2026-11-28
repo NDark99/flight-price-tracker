@@ -1,4 +1,4 @@
-# Etap 3: Price Checker jako Lambda uruchamiana co 2 dni.
+# Etap 3: Price Checker jako Lambda uruchamiana co 3 dni.
 # Przed `terraform apply` zbuduj paczke: `mvn -pl price-checker -am package` (w katalogu glownym repo).
 # Klucz SerpApi zapisz raz w SSM (patrz README); Terraform zna tylko nazwe parametru, nie sam klucz.
 
@@ -70,13 +70,10 @@ resource "aws_lambda_function" "price_checker" {
 
   environment {
     variables = {
-      ORIGIN               = var.trip.origin
-      DESTINATION          = var.trip.destination
-      DEPARTURE_FROM       = var.trip.departure_from
-      DEPARTURE_TO         = var.trip.departure_to
-      ADULTS               = tostring(var.trip.adults)
+      ROUTES               = join(";", [for r in var.routes : "${r.origin}-${r.destination}:${r.from}:${r.to}"])
+      ADULTS               = tostring(var.adults)
       CURRENCY             = "PLN"
-      MAX_SEARCHES_PER_RUN = "11"
+      MAX_SEARCHES_PER_RUN = tostring(var.max_searches_per_run)
       SERPAPI_KEY_PARAM    = var.serpapi_key_parameter
     }
   }
@@ -91,7 +88,7 @@ resource "aws_lambda_alias" "price_checker_live" {
   function_version = aws_lambda_function.price_checker.version
 }
 
-# --- Harmonogram: co 2 dni o 9:00 czasu polskiego (11 dat x 15 uruchomien = ok. 165 wyszukiwan/mies.) ---
+# --- Harmonogram: co 3 dni o 9:00 czasu polskiego (do 20 wyszukiwan x 11 uruchomien = do 220/mies.) ---
 data "aws_iam_policy_document" "scheduler_assume" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -121,8 +118,8 @@ resource "aws_iam_role_policy" "price_checker_scheduler" {
 }
 
 resource "aws_scheduler_schedule" "price_checker" {
-  name                         = "${local.price_checker_name}-every-2-days"
-  schedule_expression          = "cron(0 9 */2 * ? *)"
+  name                         = "${local.price_checker_name}-every-3-days"
+  schedule_expression          = "cron(0 9 */3 * ? *)"
   schedule_expression_timezone = "Europe/Warsaw"
 
   flexible_time_window {
