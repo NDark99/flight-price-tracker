@@ -1,4 +1,4 @@
-# Etap 3: Price Checker jako Lambda uruchamiana wedlug harmonogramu (var.schedule_expression).
+# Etap 3-4: Price Checker jako Lambda uruchamiana wedlug harmonogramu (var.schedule_expression).
 # Przed `terraform apply` zbuduj paczke: `mvn -pl price-checker -am package` (w katalogu glownym repo).
 # Klucz SerpApi zapisz raz w SSM (patrz README); Terraform zna tylko nazwe parametru, nie sam klucz.
 
@@ -13,7 +13,26 @@ resource "aws_cloudwatch_log_group" "price_checker" {
   retention_in_days = 7
 }
 
-# --- Rola IAM Lambdy: logi i odczyt jednego parametru z kluczem API (najmniejsze uprawnienia) ---
+# --- Etap 4: historia cen, wlasna baza Price Checkera (baza per serwis) ---
+# Klucz partycji pk = "WAW-ALC#2027-06-16", klucz sortowania checkedAt: kazde sprawdzenie to nowy wiersz.
+resource "aws_dynamodb_table" "price_history" {
+  name         = "price-history"
+  billing_mode = "PAY_PER_REQUEST" # placimy za zapytania, przy kilkudziesieciu dziennie to ~0 USD
+  hash_key     = "pk"
+  range_key    = "checkedAt"
+
+  attribute {
+    name = "pk"
+    type = "S"
+  }
+
+  attribute {
+    name = "checkedAt"
+    type = "S"
+  }
+}
+
+# --- Rola IAM Lambdy: tylko to, czego potrzebuje (najmniejsze uprawnienia) ---
 data "aws_iam_policy_document" "lambda_assume" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -40,6 +59,18 @@ data "aws_iam_policy_document" "price_checker" {
     sid       = "ReadSerpApiKey"
     actions   = ["ssm:GetParameter"]
     resources = ["arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.serpapi_key_parameter}"]
+  }
+
+  statement {
+    sid       = "PriceHistory"
+    actions   = ["dynamodb:PutItem", "dynamodb:Query"]
+    resources = [aws_dynamodb_table.price_history.arn]
+  }
+
+  statement {
+    sid       = "PublishEvents"
+    actions   = ["events:PutEvents"]
+    resources = [aws_cloudwatch_event_bus.main.arn]
   }
 }
 
@@ -75,6 +106,10 @@ resource "aws_lambda_function" "price_checker" {
       CURRENCY             = "PLN"
       MAX_SEARCHES_PER_RUN = tostring(var.max_searches_per_run)
       SERPAPI_KEY_PARAM    = var.serpapi_key_parameter
+      PRICE_TABLE          = aws_dynamodb_table.price_history.name
+      EVENT_BUS            = aws_cloudwatch_event_bus.main.name
+      STAY_MIN_DAYS        = tostring(var.stay_days.min)
+      STAY_MAX_DAYS        = tostring(var.stay_days.max)
     }
   }
 
